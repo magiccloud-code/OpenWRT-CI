@@ -167,6 +167,10 @@ jobs:
         run: |
           cd ./wrt/
 
+          # Honk 依赖的 v2ray-geoip 和 v2ray-geosite 由 ImmortalWrt packages 提供。
+          if ! grep -Eq '^src-[^[:space:]]+[[:space:]]+honk[[:space:]]' feeds.conf.default; then
+            echo 'src-git honk https://github.com/kenzok8/openwrt-honk.git;main' >> feeds.conf.default
+          fi
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -191,7 +195,15 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Settings.sh
           $GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh
 
-          make defconfig -j$(nproc) && make clean -j$(nproc)
+          # 允许 PRIVATE.txt 和手动配置关闭面板，检查 defconfig 是否丢失已选包。
+          honkloom=$(grep -E '^(# )?CONFIG_PACKAGE_honkloom(=| )' .config | tail -n 1)
+          make defconfig -j$(nproc)
+          if [[ "$honkloom" == "CONFIG_PACKAGE_honkloom=y" ]]; then
+            for option in PACKAGE_honkloom PACKAGE_honk PACKAGE_v2ray-geoip PACKAGE_v2ray-geosite KERNEL_CGROUP_BPF KERNEL_DEBUG_INFO_BTF; do
+              grep -Fx "CONFIG_${option}=y" .config || { echo "::error::Honk requires CONFIG_${option}=y"; exit 1; }
+            done
+          fi
+          make clean -j$(nproc)
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}

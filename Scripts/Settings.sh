@@ -31,6 +31,22 @@ echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
 
+# TEST 不加载 GENERAL.txt，单独保留 Honk 管理页。
+if [[ "${WRT_CONFIG,,}" == *test* ]]; then
+	echo "CONFIG_PACKAGE_luci-app-honk=y" >> ./.config
+fi
+
+# Honk 核心和 HonkLoom 独立面板
+cat >> ./.config <<'EOF'
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_honkloom=y
+CONFIG_KERNEL_CGROUPS=y
+CONFIG_KERNEL_CGROUP_BPF=y
+CONFIG_KERNEL_DEBUG_INFO=y
+# CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set
+CONFIG_KERNEL_DEBUG_INFO_BTF=y
+EOF
+
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
 	echo "Applying private configurations from PRIVATE.txt..."
