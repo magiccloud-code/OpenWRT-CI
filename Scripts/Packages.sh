@@ -90,6 +90,24 @@ UPDATE_PACKAGE "mt5700m" "LianXia233/luci-app-mt5700m" "main"
 UPDATE_PACKAGE "netmonitor" "LianXia233/luci-app-netmonitor" "main"
 UPDATE_PACKAGE "qmodem-generic" "LianXia233/luci-app-qmodem-generic" "main"
 
+# HonkLoom 的 OpenWrt 配方在 deploy/openwrt，根目录是 Go 工程。
+INSTALL_HONKLOOM() (
+	local src pkg=./package/honkloom
+	src=$(mktemp -d) || return 1
+	trap 'rm -rf -- "$src"' EXIT
+	git clone --depth=1 --single-branch --branch v0.6.1 \
+		https://github.com/kenzok8/HonkLoom.git "$src" || return 1
+	mkdir -p "$pkg" || return 1
+	cp -R "$src/deploy/openwrt/." "$pkg/" || return 1
+
+	# Go 构建助手默认过滤非源码文件，保留 go:embed 需要的网页资源。
+	sed -i \
+		-e '/^GO_PKG:=/a GO_PKG_INSTALL_EXTRA:=/web/' \
+		-e '/^GO_PKG:=/a GO_PKG_LDFLAGS_X:=honkloom/internal/daemon.PanelVersion=v$(PKG_VERSION)' \
+		"$pkg/Makefile"
+)
+INSTALL_HONKLOOM || exit 1
+
 # Migrate both imported packages and the real feed directories behind package/feeds.
 MIGRATE_RUST_PACKAGE_HELPERS() {
 	local makefile
